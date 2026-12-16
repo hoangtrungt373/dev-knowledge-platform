@@ -52,6 +52,17 @@
             <artifactId>minio</artifactId>
         </dependency>
 
+        <!-- Kotlin stdlib — MinIO's OkHttp 4.x is written in Kotlin and needs kotlin-stdlib at
+             runtime (kotlin/jvm/internal/Intrinsics), but Maven resolves only kotlin-stdlib-common
+             through minio -> okhttp -> okio here. Without this, MinioClient.builder() throws
+             NoClassDefFoundError on startup in any service that has no other transitive source of
+             the stdlib (gateway did; ai-service gets it via langchain4j). Version managed by
+             Spring Boot's BOM. -->
+        <dependency>
+            <groupId>org.jetbrains.kotlin</groupId>
+            <artifactId>kotlin-stdlib</artifactId>
+        </dependency>
+
         <!-- Micrometer — instruments asyncEventExecutor (AsyncEventThreadPoolConfig) via
              ExecutorServiceMetrics, the same Decorator pattern gateway's own sseStreamExecutor uses -->
         <dependency>

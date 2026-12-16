@@ -310,7 +310,7 @@ than one service and only disambiguate one segment deeper:
 Every other path maps to exactly one service by its own resource prefix — `/api/v1/auth/**` →
 `identity-service`, `/api/v1/projects/**`/`/api/v1/tasks/**` → `task-service`,
 `/api/v1/dms/**`/`/friends/**`/`/groups/**`/`/channels/**` → `social-service`,
-`/api/v1/chat/sessions/**` → `ai-service`, `/api/v1/cart/**`/`/api/v1/checkout/**`/
+`/api/v1/chat`/`/api/v1/chat/sessions/**` → `ai-service`, `/api/v1/cart/**`/`/api/v1/checkout/**`/
 `/api/v1/orders/**`/`/api/v1/addresses/**`/`/api/v1/coupons/**` → `ecommerce-service` (Epic 2's
 authenticated-only shopper cart/checkout — `/api/v1/cart/**` was the app's first genuinely new
 top-level prefix, no shared-prefix disambiguation needed since nothing else owns any part of it;

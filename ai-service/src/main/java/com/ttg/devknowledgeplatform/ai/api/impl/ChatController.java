@@ -7,6 +7,7 @@ import com.ttg.devknowledgeplatform.ai.service.RagStreamHandler;
 import com.ttg.devknowledgeplatform.ai.api.ChatApi;
 import com.ttg.devknowledgeplatform.ai.dto.ConversationContext;
 import com.ttg.devknowledgeplatform.ai.entity.ChatMessage;
+import com.ttg.devknowledgeplatform.ai.mapper.ChatHistoryMapper;
 import com.ttg.devknowledgeplatform.ai.config.sse.SseStreamTemplate;
 import com.ttg.devknowledgeplatform.ai.dto.chat.ChatRequest;
 import com.ttg.devknowledgeplatform.ai.dto.chat.ChatResponse;
@@ -40,6 +41,7 @@ public class ChatController implements ChatApi {
     private final RagQueryService ragQueryService;
     private final ChatSessionService chatSessionService;
     private final SseStreamTemplate sseStreamTemplate;
+    private final ChatHistoryMapper chatHistoryMapper;
 
     @Override
     public ResponseEntity<ChatResponse> chat(ChatRequest request, String userUuid) {
@@ -102,10 +104,6 @@ public class ChatController implements ChatApi {
     @Override
     public ResponseEntity<ChatSessionHistoryDto> getSessionHistory(Integer id, String userUuid) {
         List<ChatMessage> messages = chatSessionService.getHistory(id, userUuid);
-        List<ChatSessionHistoryDto.MessageDto> dtos = messages.stream()
-                .map(m -> new ChatSessionHistoryDto.MessageDto(
-                        m.getRole().name(), m.getContent(), m.getTurnIndex()))
-                .toList();
-        return ResponseEntity.ok(new ChatSessionHistoryDto(id, dtos));
+        return ResponseEntity.ok(new ChatSessionHistoryDto(id, chatHistoryMapper.toDtos(messages)));
     }
 }

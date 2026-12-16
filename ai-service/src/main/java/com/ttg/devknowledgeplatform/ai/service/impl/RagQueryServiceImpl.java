@@ -4,7 +4,6 @@ import com.ttg.devknowledgeplatform.ai.dto.AnswerQualityVerdict;
 import com.ttg.devknowledgeplatform.ai.dto.RagAnswer;
 import com.ttg.devknowledgeplatform.ai.dto.RagFilter;
 import com.ttg.devknowledgeplatform.ai.dto.RagPipelineContext;
-import com.ttg.devknowledgeplatform.ai.dto.StageSpan;
 import com.ttg.devknowledgeplatform.ai.event.PipelineCompletedEvent;
 import com.ttg.devknowledgeplatform.ai.exception.RagQueryException;
 import com.ttg.devknowledgeplatform.ai.pipeline.RagPipelineRunner;
@@ -28,7 +27,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -40,7 +38,7 @@ import java.util.concurrent.TimeUnit;
  * {@link RagPipelineRunner} and is responsible only for:
  * <ol>
  *   <li>Creating a {@link RagPipelineContext} from the incoming request.</li>
- *   <li>Running the pipeline (contextualise → embed → retrieve → score → dedup → MMR → build messages).</li>
+ *   <li>Running the pipeline (contextualise → embed → retrieve → score → MMR → build messages).</li>
  *   <li>Invoking the LLM — either blocking ({@link ChatLanguageModel}) or streaming
  *       ({@link StreamingChatLanguageModel}) — with the assembled message list.</li>
  *   <li>Returning a {@link RagAnswer} or dispatching SSE events via {@link RagStreamHandler}.</li>
@@ -53,7 +51,6 @@ import java.util.concurrent.TimeUnit;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional(rollbackFor = Throwable.class)
 public class RagQueryServiceImpl implements RagQueryService {
 
     private static final String GENERIC_ERROR_MESSAGE =
@@ -212,13 +209,7 @@ public class RagQueryServiceImpl implements RagQueryService {
                             .register(meterRegistry)
                             .record(span.durationMs(), TimeUnit.MILLISECONDS));
 
-            String outcome = ctx.isAborted()
-                    ? "aborted." + ctx.getSpans().stream()
-                            .filter(StageSpan::aborted)
-                            .map(StageSpan::stage)
-                            .findFirst()
-                            .orElse("unknown")
-                    : "success";
+            String outcome = ctx.getAbortedStage().map(stage -> "aborted." + stage).orElse("success");
             Counter.builder("rag.pipeline.requests")
                     .description("Total RAG pipeline executions labelled by outcome or aborted stage name")
                     .tag("outcome", outcome)

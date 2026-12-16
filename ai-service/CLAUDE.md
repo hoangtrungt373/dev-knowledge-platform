@@ -182,10 +182,10 @@ PromptGuardStage → ContextualizationStage → EmbeddingStage → QueryAnomalyS
 - `ScoringStage` / `RetrievalAnomalyStage` — filter + prune before `MmrStage` picks the final topK
   (diversity via Maximal Marginal Relevance).
 - `EvidenceQualityStage` — post-MMR hallucination guard (mean score + min chunk count).
-- `DeduplicationStage` exists but is **not** in the active pipeline — retained for reference only,
-  don't wire it back in without checking why it was pulled (see its own Javadoc).
+- There is no deduplication stage — `DeduplicationStage` was removed; `MmrStage` already handles
+  redundancy between chunks. (An earlier version of this file said it still existed.)
 - Adding a new stage: implement `RagPipelineStage` (a `@FunctionalInterface`), insert it into
-  `RagQueryServiceImpl`'s stage list in the right position, and add a corresponding config class if
+  `RagPipelineRunner`'s `stages` list (built in its `init()`) in the right position, and add a corresponding config class if
   it needs tunable thresholds (see the config table below).
 
 ### Config classes (`config/`, all `@ConfigurationProperties` under `app.ai.*`)
@@ -234,7 +234,7 @@ app:
           api-key: ${ANTHROPIC_API_KEY}
     retrieval:
       top-k: 5
-      similarity-threshold: 0.75
+      similarity-threshold: 0.50   # calibrated for text-embedding-3-small — see the Rules section
 ```
 
 `AiServiceConfig` wires `Map<String, ChatLanguageModel>` / `Map<String, StreamingChatLanguageModel>`
@@ -388,5 +388,15 @@ does too; no behavioral change, injected by type/qualifier the same way it alway
   good matches actually score, or the soft band becomes a second hard abort.
 - **Tests** live in `src/test` (plain JUnit 5 + Mockito, no Spring context): the threshold stages, the
   pipeline runner and `ChatModelResolverImpl`. `ChatRateLimiter` is untested (needs a real Redis).
+- **`RagQueryServiceImpl` must stay free of `@Transactional`.** The class Javadoc has always said so
+  — the pipeline's repository calls each run in their own short transaction, so the DB connection is
+  released before the LLM calls (contextualization ~2 s, generation several seconds). A blanket
+  "add `@Transactional(rollbackFor = Throwable.class)` to every service" commit had put it on the
+  class anyway, holding a pooled connection for the whole request; removed. Don't re-add it.
+- **"Which stage aborted" has one source: `RagPipelineContext#getAbortedStage()`** — the runner's
+  trace log, the `rag.pipeline.requests` Micrometer tag and `PipelineMetrics.abortedAt` all read it.
+  Don't re-derive it from `getSpans()` in a fourth place.
+- **Entity → DTO conversion for chat history goes through MapStruct (`mapper/ChatHistoryMapper`),**
+  not inline in the controller; this module declares the `mapstruct` dependency for it.
 - **A downstream outage returns `503`** via `common`'s `GlobalExceptionHandler`
   (`ResourceAccessException` → `SERVER_003`), e.g. when `content-service` is unreachable.

@@ -59,8 +59,9 @@ import lombok.RequiredArgsConstructor;
  * proxying Server-Sent Events (connection leaks, broken chunked streaming — see the upstream
  * project's issue tracker), so this one path is relayed by {@link ChatStreamProxyController}
  * instead, a purpose-built streaming proxy using the JDK's own {@code HttpClient} rather than
- * Gateway Server MVC's DSL. Only {@code /api/v1/chat/sessions/**} (plain REST — session
- * listing/history) is routed through this class; {@code /stream} is the one path
+ * Gateway Server MVC's DSL. Only {@code /api/v1/chat} (the plain, non-streaming chat call) and
+ * {@code /api/v1/chat/sessions/**} (session listing/history) are routed through this class;
+ * {@code /stream} is the one path
  * {@code ChatStreamProxyController} owns. The GUI never calls {@code ai-service} directly for
  * anything anymore — see that class's own Javadoc for why, and why {@code ai-service}'s own
  * {@code CorsConfig} was deleted outright (not just narrowed) once this landed.
@@ -153,13 +154,14 @@ public class GatewayRoutesConfig {
     }
 
     /**
-     * Routes chat session listing/history and admin indexing/embeddings/pipeline-metrics to
-     * {@code ai-service}. Deliberately excludes {@code /api/v1/chat/stream} — see class Javadoc.
+     * Routes the non-streaming chat call, chat session listing/history and admin
+     * indexing/embeddings/pipeline-metrics to {@code ai-service}. Deliberately excludes {@code /api/v1/chat/stream} — see class Javadoc.
      */
     @Bean
     public RouterFunction<ServerResponse> aiServiceRoutes() {
         String baseUrl = services.getAiServiceBaseUrl();
         return route("ai-service")
+                .route(path("/api/v1/chat"), http(baseUrl))
                 .route(path("/api/v1/chat/sessions/**"), http(baseUrl))
                 .route(path("/api/v1/admin/embeddings/**"), http(baseUrl))
                 .route(path("/api/v1/admin/indexing/**"), http(baseUrl))

@@ -126,7 +126,7 @@ both `identity-service` and `social-service` were extracted into standalone serv
     `SseStreamTemplate.SSE_TIMEOUT_MS` — see both classes' Javadoc.
   - The GUI never calls `ai-service` directly for anything anymore as a result —
     `chatApi.streamChat` points at `gateway` now, same origin as everything else.
-    `/api/v1/chat/sessions/**` (plain REST — session listing/history) was always routed normally
+    `/api/v1/chat` and `/api/v1/chat/sessions/**` (plain REST — session listing/history) was always routed normally
     through `GatewayRoutesConfig`; only `/stream` itself needed this second mechanism.
   - **Verified against real behavior, not just a successful compile**, same discipline as the
     original 22 routes: booted this app locally (Postgres was reachable) and sent a request with a

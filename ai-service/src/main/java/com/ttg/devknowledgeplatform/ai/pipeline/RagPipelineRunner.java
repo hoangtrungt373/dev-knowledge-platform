@@ -84,9 +84,7 @@ public class RagPipelineRunner {
         log.info("PIPELINE_TRACE [{}]: totalMs={} aborted={} stages=[{}]",
                 ctx.getTraceId(),
                 ctx.elapsedMs(),
-                ctx.isAborted() ? ctx.getSpans().stream()
-                        .filter(StageSpan::aborted).map(StageSpan::stage).findFirst().orElse("unknown")
-                        : "none",
+                ctx.getAbortedStage().orElse("none"),
                 ctx.getSpans().stream()
                         .map(s -> s.stage() + "(" + s.durationMs() + "ms" + (s.aborted() ? ",ABORTED" : "") + ")")
                         .collect(Collectors.joining(" → ")));

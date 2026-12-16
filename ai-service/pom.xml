@@ -43,6 +43,13 @@
             <artifactId>langchain4j-anthropic</artifactId>
         </dependency>
 
+        <!-- MapStruct — ChatHistoryMapper (entity → DTO). Annotation processor is wired once in the
+             root pom's maven-compiler-plugin pluginManagement; only the runtime annotations are needed. -->
+        <dependency>
+            <groupId>org.mapstruct</groupId>
+            <artifactId>mapstruct</artifactId>
+        </dependency>
+
         <!-- pgvector — vector similarity search -->
         <dependency>
             <groupId>com.pgvector</groupId>

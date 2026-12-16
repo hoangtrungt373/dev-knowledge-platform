@@ -10,6 +10,7 @@ import lombok.Setter;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -197,6 +198,26 @@ public class RagPipelineContext {
      */
     public void recordSpan(String stage, long durationMs, boolean aborted) {
         spans.add(new StageSpan(stage, durationMs, aborted));
+    }
+
+    /**
+     * Name of the stage whose span triggered the abort, derived from the recorded trace. The one
+     * place this rule lives — the runner's trace log, the Micrometer outcome tag and the persisted
+     * {@code PipelineMetrics.abortedAt} all read it from here.
+     *
+     * @return the aborting stage's name; {@code "unknown"} if the context is aborted but no span
+     *         is flagged (e.g. {@link #abort(String)} called outside a stage); empty when the
+     *         pipeline did not abort
+     */
+    public Optional<String> getAbortedStage() {
+        if (!aborted) {
+            return Optional.empty();
+        }
+        return Optional.of(spans.stream()
+                .filter(StageSpan::aborted)
+                .map(StageSpan::stage)
+                .findFirst()
+                .orElse("unknown"));
     }
 
     /**

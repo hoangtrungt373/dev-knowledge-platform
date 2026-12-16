@@ -785,7 +785,7 @@ ai-service/src/main/java/com/ttg/devknowledgeplatform/ai/
 │   ├── EmbeddingIndexApi.java — /api/v1/admin/embeddings: list() — paged, filterable content+embedding-stats view
 │   ├── PipelineMetricsApi.java — /api/v1/admin/pipeline-metrics: getSummary(MetricsPeriod)
 │   └── impl/
-│       ├── ChatController.java            — orchestrates RagQueryService + ChatSessionService + SseStreamTemplate
+│       ├── ChatController.java            — orchestrates RagQueryService + ChatSessionService + SseStreamTemplate; history entity→DTO via ChatHistoryMapper
 │       ├── IngestionController.java       — delegates to ContentIndexingService + CorpusStatisticsService
 │       ├── EmbeddingIndexController.java  — delegates to EmbeddingIndexService
 │       └── PipelineMetricsController.java — delegates to PipelineMetricsSummaryService
@@ -964,6 +964,8 @@ ai-service/src/main/java/com/ttg/devknowledgeplatform/ai/
 │   │                                    common's CommonErrorCode)
 │   └── ChatErrorCode.java            — CHAT_* codes (CHAT_SESSION_NOT_FOUND), owned by ChatSessionServiceImpl;
 │                                        implements common's ErrorCode interface, same pattern as AiErrorCode
+├── mapper/
+│   └── ChatHistoryMapper.java        — MapStruct: ChatMessage → ChatSessionHistoryDto.MessageDto (role as enum name)
 ├── pipeline/                         — Pipes-and-Filters RAG pipeline (Pipes-and-Filters pattern)
 │   ├── RagPipelineContext.java       — mutable per-request carrier: inputs, stage outputs, abort state;
 │   │                                    trace: traceId (UUID), spans (List<StageSpan>), elapsedMs();
@@ -983,7 +985,6 @@ ai-service/src/main/java/com/ttg/devknowledgeplatform/ai/
 │   ├── RetrievalStage.java           — pgvector ANN search + eager-load; always oversamples topK×oversampleFactor
 │   ├── ScoringStage.java             — AND-compose filter predicates from RagFilter + dot-product + threshold (effectiveSimilarityThreshold takes precedence); aborts if empty
 │   ├── RetrievalAnomalyStage.java    — largest-gap pruning of scored chunks; removes relative outliers before MMR
-│   ├── DeduplicationStage.java       — NOT in active pipeline; retained for reference (see class Javadoc)
 │   ├── MmrStage.java                 — greedy MMR selection of topK from scored chunks; handles diversity
 │   ├── RetrievedContentGuardStage.java — pre-MMR corpus data-channel guard: lexical scan of scoredChunks; removes infected chunks so MMR fills every topK slot from safe candidates
 │   ├── EvidenceQualityStage.java     — post-MMR hallucination guard: mean score + min chunk count; aborts if either fails

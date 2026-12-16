@@ -96,13 +96,7 @@ public class PipelineCompletedEventListener extends AsyncEventHandler<PipelineCo
         metrics.setCreatedAt(Instant.now());
 
         // Abort state
-        metrics.setAbortedAt(ctx.isAborted()
-                ? ctx.getSpans().stream()
-                        .filter(StageSpan::aborted)
-                        .map(StageSpan::stage)
-                        .findFirst()
-                        .orElse("unknown")
-                : null);
+        metrics.setAbortedAt(ctx.getAbortedStage().orElse(null));
 
         // Quality metrics
         if (ctx.getCandidates() != null)    metrics.setCandidateCount(ctx.getCandidates().size());
