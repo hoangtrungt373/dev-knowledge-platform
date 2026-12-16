@@ -31,7 +31,7 @@ public class RetrievalConfig {
      * {@link GuardConfig#anomalySoftSimilarityThreshold} for borderline queries.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float similarityThreshold = 0.75f;
+    private float similarityThreshold = 0.50f;
 
     /**
      * Multiplier applied to {@code topK} on each retrieval call.

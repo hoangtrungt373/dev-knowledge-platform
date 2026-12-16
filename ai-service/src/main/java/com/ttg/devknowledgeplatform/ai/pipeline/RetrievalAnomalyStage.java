@@ -14,7 +14,7 @@ import java.util.List;
  * using a <strong>gap detection</strong> algorithm.
  *
  * <h3>Why a second filter is needed</h3>
- * <p>{@link ScoringStage} applies a global absolute similarity threshold (e.g. 0.75). This
+ * <p>{@link ScoringStage} applies a global absolute similarity threshold (e.g. 0.50). This
  * catches clearly irrelevant chunks, but cannot catch <em>relative</em> outliers — chunks that
  * barely clear the floor while the rest of the result set scores significantly higher:
  *
@@ -25,7 +25,7 @@ import java.util.List;
  *   Some blog      0.76   ← passes global threshold, but 0.15 below the cluster
  * </pre>
  *
- * <p>The blog chunk passes the 0.75 floor but is a structural outlier relative to the query.
+ * <p>The blog chunk passes the 0.50 floor but is a structural outlier relative to the query.
  * Feeding it to the LLM introduces noise that can degrade answer quality.
  *
  * <h3>Algorithm — largest-gap pruning</h3>

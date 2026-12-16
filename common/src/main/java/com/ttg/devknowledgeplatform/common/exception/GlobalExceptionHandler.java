@@ -19,6 +19,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -151,6 +152,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleMailException(MailException ex, HttpServletRequest request) {
         log.error("Email service error on {}: {}", request.getRequestURI(), ex.getMessage(), ex);
         return buildResponse(CommonErrorCode.SERVER_EXTERNAL_SERVICE_ERROR.getCode(), HttpStatus.SERVICE_UNAVAILABLE, "Email service is currently unavailable", request, null);
+    }
+
+    /**
+     * Maps an I/O failure on an outgoing {@code RestClient}/{@code RestTemplate} call (connection
+     * refused, DNS failure, read/connect timeout) to {@code 503}: a downstream service this app
+     * depends on is unreachable, which is neither this caller's fault (4xx) nor an unexpected bug (500).
+     * The downstream host is logged but deliberately not put in the response body.
+     */
+    @ExceptionHandler(ResourceAccessException.class)
+    public ResponseEntity<ErrorResponse> handleDownstreamUnavailable(ResourceAccessException ex, HttpServletRequest request) {
+        log.error("Downstream service unreachable on {}: {}", request.getRequestURI(), ex.getMessage());
+        return buildResponse(CommonErrorCode.SERVER_EXTERNAL_SERVICE_ERROR.getCode(), HttpStatus.SERVICE_UNAVAILABLE, "A required service is temporarily unavailable", request, null);
     }
 
     // --- Fallback ---

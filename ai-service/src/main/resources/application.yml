@@ -57,10 +57,6 @@ server:
 
 # Application
 app:
-  # Needed by security.CorsConfig — the gui frontend calls this module's chat endpoints directly.
-  frontend:
-    url: ${FRONTEND_URL:http://localhost:3000}
-
   ai:
     embedding-model:
       api-key: ${OPENAI_API_KEY:}
@@ -89,10 +85,13 @@ app:
       centroid-refresh-interval: ${CENTROID_REFRESH_INTERVAL:PT6H}
       # Minimum mean centroid similarity for a document to be considered good quality.
       # Set to 0.0 to record scores without flagging. Tune from logs after seeing real score distributions.
-      indexing-coherence-threshold: ${INDEXING_COHERENCE_THRESHOLD:0.35}
+      indexing-coherence-threshold: ${INDEXING_COHERENCE_THRESHOLD:0.10}
+    # Thresholds below were calibrated 2026-12-16 against text-embedding-3-small on a 6-article dev
+    # corpus (on-topic query->top chunk 0.55-0.75; query->centroid 0.24-0.48 on-topic vs <=0.10 off-topic).
+    # Re-tune from the DEBUG 'Candidate scores' / 'Query-to-centroid' logs once the real corpus exists.
     retrieval:
       top-k: ${RAG_TOP_K:5}
-      similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.75}
+      similarity-threshold: ${RAG_SIMILARITY_THRESHOLD:0.50}
       oversample-factor: ${RAG_OVERSAMPLE_FACTOR:3}
       mmr-lambda: ${RAG_MMR_LAMBDA:0.5}
       # Largest-gap pruning of scored chunks before MMR.
@@ -103,17 +102,17 @@ app:
       # < hard threshold  → abort (clearly out of domain)
       # < soft threshold  → proceed with stricter retrieval similarity threshold
       # >= soft threshold → fully in-domain, normal processing
-      anomaly-hard-threshold: ${ANOMALY_HARD_THRESHOLD:0.20}
-      anomaly-soft-threshold: ${ANOMALY_SOFT_THRESHOLD:0.40}
-      anomaly-soft-similarity-threshold: ${ANOMALY_SOFT_SIMILARITY_THRESHOLD:0.82}
+      anomaly-hard-threshold: ${ANOMALY_HARD_THRESHOLD:0.15}
+      anomaly-soft-threshold: ${ANOMALY_SOFT_THRESHOLD:0.25}
+      anomaly-soft-similarity-threshold: ${ANOMALY_SOFT_SIMILARITY_THRESHOLD:0.60}
       out-of-scope-answer: >-
         This platform covers software engineering topics such as programming, architecture,
         system design, algorithms, and developer tooling. Your question appears to be outside
         that scope — please ask something related to software development.
       # Evidence quality — post-MMR hallucination guard. Both conditions must hold to continue.
       # evidence-mean-threshold should be above similarity-threshold; tune from logs.
-      evidence-min-chunks: ${EVIDENCE_MIN_CHUNKS:2}
-      evidence-mean-threshold: ${EVIDENCE_MEAN_THRESHOLD:0.82}
+      evidence-min-chunks: ${EVIDENCE_MIN_CHUNKS:1}
+      evidence-mean-threshold: ${EVIDENCE_MEAN_THRESHOLD:0.55}
       evidence-insufficient-answer: >-
         I found some content related to your question, but not enough to give a reliable answer
         on this specific topic. Try rephrasing your question or broadening the scope —
@@ -125,7 +124,7 @@ app:
       # Conversation topic shift — pre-pipeline context guard.
       # Hard out-of-domain pivots (Backend→Medicine) ≈ 0.05–0.20. Dev-adjacent pivots ≈ 0.40–0.60.
       # Default 0.35 sits in the gap. Set to 0.0 to disable. Tune from logs.
-      conversation-topic-shift-threshold: ${CONVERSATION_TOPIC_SHIFT_THRESHOLD:0.35}
+      conversation-topic-shift-threshold: ${CONVERSATION_TOPIC_SHIFT_THRESHOLD:0.25}
       # Prompt injection detection — PromptGuardStage runs before any LLM call.
       # Three layers: (1) length guard, (2) lexical patterns, (3) semantic similarity to prototypes.
       injection-detection:

@@ -21,8 +21,9 @@ Maven dependency on `content-service` going into this extraction (see the Rules 
 work here was giving it its own app shell/security/schema and severing `gateway`'s Maven dependency
 on it — not another HTTP rewrite. Its own `Dockerfile` and `docker-compose.apps.yml` wiring (the
 consolidated `services-liquibase` job — this module has no dedicated `ai-service-liquibase.yml`
-file of its own) are in place now (port `8086`); `gateway`-side HTTP proxying for end-user traffic
-to this service is not built yet, same as every other standalone service in this reactor.
+file of its own) are in place now (port `8086`); `gateway` proxies end-user traffic to this service
+(`/api/v1/chat/sessions/**`, admin routes via `GatewayRoutesConfig`; the SSE `/api/v1/chat/stream` via
+`ChatStreamProxyController`) — see root `CLAUDE.md`'s Routing section.
 
 - `AiServiceApplication` — `@SpringBootApplication` + `@ConfigurationPropertiesScan` (bare, no
   `basePackages` — covers this module's own dozen-plus `config/*`/`config/chat/*` properties
@@ -53,14 +54,14 @@ to this service is not built yet, same as every other standalone service in this
   `/api/v1/admin/**` requires `ROLE_ADMIN`, everything else requires authentication. **No
   `security/KeycloakRealmRoleConverter`/`KeycloakJwtAuthenticationConverter` classes of this
   module's own anymore** — both moved to `infra.security` as shared beans (see `infra/CLAUDE.md`),
-  picked up via this module's existing `@ComponentScan` reaching `infra`.
+  registered via `AiServiceApplication`'s explicit `@Import` list.
   `infra.security.KeycloakJwtAuthenticationConverter` builds the `CustomOAuth2User` principal
   directly from the verified JWT's claims (`sub` → `userUuid`) — no local `User` row at all, mirroring
   `content-service`'s/`task-service`'s converter rather than `gateway`'s/`identity-service`'s (see
   the Rules section below for why `ChatSession`/`PipelineMetrics` don't need one either).
   **No local `CurrentUserResolver` anymore** — this module uses the shared
-  `infra.security.CurrentUserResolver.resolveUserUuid(...)` instead (see `infra/CLAUDE.md`), picked
-  up via this module's existing `@ComponentScan` reaching `infra`. **No local
+  `infra.security.CurrentUserResolver.resolveUserUuid(...)` instead (see `infra/CLAUDE.md`), registered
+  via the same `@Import` list. **No local
   `JsonAuthenticationEntryPoint` class anymore either** — also moved to `infra.security` as a
   shared bean (byte-identical to `gateway`'s own former copy, the only other service that wired
   one up — see `infra/CLAUDE.md`). **No `CorsConfig` here anymore, and
@@ -372,3 +373,20 @@ does too; no behavioral change, injected by type/qualifier the same way it alway
 - Every RAG-affecting threshold (similarity, top-k, guard thresholds) should be a
   `@ConfigurationProperties` field with a sensible default, not a hardcoded constant — that's the
   established pattern for every existing stage.
+- **OpenAI chat models use `maxCompletionTokens`, not `maxTokens`** (`AiServiceConfig`, both the
+  blocking and streaming builders). Newer OpenAI models reject `max_tokens` outright, which made every
+  chat call fail with retries and silently disabled contextualization. This needs langchain4j
+  `0.36.2` (root `pom.xml`'s `langchain4j.version`); the Anthropic builders still use `maxTokens`.
+  langchain4j `1.x` renames the core types (`ChatLanguageModel` → `ChatModel` etc.) and is a separate
+  migration — usage is confined to about nine files here.
+- **RAG thresholds are calibrated for `text-embedding-3-small`, and the Java field defaults in
+  `config/*` must match `application.yml`.** Real on-topic query→chunk cosine scores are about
+  0.55–0.75, not ≥0.82. Current defaults: similarity 0.50, anomaly hard/soft 0.15/0.25 (soft retrieval
+  floor 0.60), evidence min-chunks 1 / mean 0.55, topic-shift 0.25, indexing coherence 0.10. They came
+  from a 6-article dev corpus; re-tune from the DEBUG `Query-to-centroid cosine similarity` and
+  `Candidate scores` log lines once the real corpus exists. Don't raise the soft-band floor above what
+  good matches actually score, or the soft band becomes a second hard abort.
+- **Tests** live in `src/test` (plain JUnit 5 + Mockito, no Spring context): the threshold stages, the
+  pipeline runner and `ChatModelResolverImpl`. `ChatRateLimiter` is untested (needs a real Redis).
+- **A downstream outage returns `503`** via `common`'s `GlobalExceptionHandler`
+  (`ResourceAccessException` → `SERVER_003`), e.g. when `content-service` is unreachable.

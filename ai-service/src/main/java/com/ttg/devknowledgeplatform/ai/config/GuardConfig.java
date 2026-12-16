@@ -38,7 +38,7 @@ public class GuardConfig {
      * returns {@link #outOfScopeAnswer} — no retrieval or LLM call is made.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float anomalyHardThreshold = 0.20f;
+    private float anomalyHardThreshold = 0.15f;
 
     /**
      * Cosine similarity below which a query is treated as a soft anomaly.
@@ -47,15 +47,15 @@ public class GuardConfig {
      * Must be greater than {@link #anomalyHardThreshold}.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float anomalySoftThreshold = 0.40f;
+    private float anomalySoftThreshold = 0.25f;
 
     /**
      * Stricter retrieval similarity threshold applied for soft anomaly queries,
      * replacing the default {@link RetrievalConfig#similarityThreshold} for that request only.
-     * Should be higher than the default threshold (0.75).
+     * Should be higher than the default threshold (0.50).
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float anomalySoftSimilarityThreshold = 0.82f;
+    private float anomalySoftSimilarityThreshold = 0.60f;
 
     /** User-facing message returned when a hard anomaly aborts the pipeline. */
     @NotBlank
@@ -68,7 +68,7 @@ public class GuardConfig {
      * A single chunk is too thin a base — the LLM may hallucinate to fill gaps.
      */
     @Positive
-    private int evidenceMinChunks = 2;
+    private int evidenceMinChunks = 1;
 
     /**
      * Minimum arithmetic mean of similarity scores across all MMR-selected chunks.
@@ -76,7 +76,7 @@ public class GuardConfig {
      * but tuned to the typical mean for well-matched queries in your corpus.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float evidenceMeanThreshold = 0.82f;
+    private float evidenceMeanThreshold = 0.55f;
 
     /**
      * User-facing message returned by {@code EvidenceQualityStage} when the MMR-selected
@@ -115,7 +115,7 @@ public class GuardConfig {
      * Set to {@code 0.0} to disable. Calibrate from real traffic logs.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float conversationTopicShiftThreshold = 0.35f;
+    private float conversationTopicShiftThreshold = 0.25f;
 
     // ── Prompt injection detection ────────────────────────────────────────────────
 

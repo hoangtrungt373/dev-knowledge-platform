@@ -51,12 +51,26 @@ public class ScoringStage implements RagPipelineStage {
 
         Predicate<ContentEmbedding> predicate = buildPredicate(ctx.getFilter());
 
-        List<ScoredChunk> scored = ctx.getCandidates().stream()
+        List<ScoredChunk> allScored = ctx.getCandidates().stream()
                 .filter(predicate)
                 .map(ce -> new ScoredChunk(ce,
                         VectorUtils.dotProduct(ctx.getQueryEmbedding(), ce.getEmbedding())))
-                .filter(sc -> sc.score() >= threshold)
                 .sorted(Comparator.comparingDouble(ScoredChunk::score).reversed())
+                .toList();
+
+        // Calibration aid: the raw scores are the only way to tell whether a threshold is
+        // mis-set for the embedding model in use, and nothing else records them when every
+        // chunk is rejected. Logged before the threshold is applied, so rejects are visible too.
+        if (log.isDebugEnabled()) {
+            log.debug("Candidate scores (threshold={}): {}", threshold,
+                    allScored.stream()
+                            .map(sc -> "contentItemId=" + sc.chunk().getContentItemId()
+                                    + ":" + String.format("%.4f", sc.score()))
+                            .toList());
+        }
+
+        List<ScoredChunk> scored = allScored.stream()
+                .filter(sc -> sc.score() >= threshold)
                 .toList();
 
         if (scored.isEmpty()) {

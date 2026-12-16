@@ -14,7 +14,7 @@ import java.util.List;
  * evidence selected by {@link MmrStage} before an LLM call is made.
  *
  * <h3>Why a post-MMR evidence check is needed</h3>
- * <p>{@link ScoringStage} applies an absolute similarity floor (e.g. 0.75). Every surviving
+ * <p>{@link ScoringStage} applies an absolute similarity floor (e.g. 0.50). Every surviving
  * chunk has individually passed that floor, but "passing the floor" does not mean the corpus
  * can reliably answer the query. Consider chunks scoring 0.76 / 0.77 / 0.76 — all legal,
  * all marginal. Without this stage, the LLM receives weak context and either hallucinates
@@ -26,11 +26,11 @@ import java.util.List;
  * <h3>Two-guard composite check</h3>
  * <ul>
  *   <li><strong>Mean score guard</strong> — the arithmetic mean of selected chunk scores must
- *       meet {@code evidence-mean-threshold} (default {@code 0.82}). A mean below this value
+ *       meet {@code evidence-mean-threshold} (default {@code 0.55}). A mean below this value
  *       indicates the retrieved chunks collectively represent borderline evidence, even if each
  *       individual chunk cleared the absolute floor.</li>
  *   <li><strong>Minimum chunk count guard</strong> — at least {@code evidence-min-chunks}
- *       (default {@code 2}) chunks must have survived MMR selection. A single chunk, regardless
+ *       (default {@code 1}) chunks must have survived MMR selection. A single chunk, regardless
  *       of its score, is too thin a base: one source can cover only one sub-topic of the query,
  *       and the LLM may fill in the gaps by hallucinating.</li>
  * </ul>
@@ -47,7 +47,7 @@ import java.util.List;
  *
  * <h3>Threshold tuning</h3>
  * <p>{@code evidence-mean-threshold} should be set above {@code similarity-threshold} (the
- * absolute floor) but below the typical mean for well-matched queries. Start at {@code 0.82}
+ * absolute floor) but below the typical mean for well-matched queries. Defaults were calibrated against {@code text-embedding-3-small} (see {@code application.yml}); start at {@code 0.55}
  * and adjust downward if legitimate queries are being rejected, or upward if hallucination
  * persists on borderline queries. Both values are env-var overridable without a redeploy.
  *

@@ -25,9 +25,9 @@ import org.springframework.stereotype.Component;
  *       the query is clearly outside the software engineering domain. The pipeline is aborted
  *       immediately with a user-facing out-of-scope message.</li>
  *   <li><strong>Soft anomaly</strong> (similarity in [{@code anomaly-hard-threshold},
- *       {@code anomaly-soft-threshold}), default [0.20, 0.40)) — the query is borderline.
+ *       {@code anomaly-soft-threshold}), default [0.15, 0.25)) — the query is borderline.
  *       The pipeline continues, but a stricter per-request similarity threshold
- *       ({@code anomaly-soft-similarity-threshold}, default 0.82) is applied during scoring.
+ *       ({@code anomaly-soft-similarity-threshold}, default 0.60) is applied during scoring.
  *       This reduces the chance of hallucination by requiring retrieved chunks to be a tighter
  *       match before they enter the LLM context.</li>
  * </ul>

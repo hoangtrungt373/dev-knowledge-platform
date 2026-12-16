@@ -47,5 +47,5 @@ public class IndexingConfig {
      * scores without flagging.
      */
     @DecimalMin("0.0") @DecimalMax("1.0")
-    private float indexingCoherenceThreshold = 0.35f;
+    private float indexingCoherenceThreshold = 0.10f;
 }

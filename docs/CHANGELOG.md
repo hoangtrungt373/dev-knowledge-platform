@@ -22,6 +22,8 @@ section again. Full unabridged entry-by-entry history for all four lives in
 
 ### Added
 
+- **`ai-service`: first unit tests (19)** — `ScoringStageTest`, `EvidenceQualityStageTest`, `QueryAnomalyStageTest` (pin the calibrated thresholds and band behaviour), `RagPipelineRunnerTest` (stage order, stop-on-first-abort) and `ChatModelResolverImplTest` (default fallback, `AI_MODEL_UNSUPPORTED`). Plain JUnit 5/Mockito, no Spring context, DB, Redis or LLM. `ChatRateLimiter` is not covered: it needs a real Redis (Testcontainers) and was left for a later pass.
+
 - **Seed problem: Top K Frequent Elements** (`data/problems/top-k-frequent-elements.md`), MEDIUM,
   fifth in NeetCode 150's "Arrays & Hashing" — `int[] topKFrequent(int[] nums, int k)` with
   `outputOrder: ANY_ORDER`, no judge change needed. Approaches Sorting, Min-Heap of Size k and Bucket
@@ -616,6 +618,10 @@ section again. Full unabridged entry-by-entry history for all four lives in
 
 ### Changed
 
+- **`ai-service`: recalibrated RAG thresholds in `application.yml`** from a 20-question run on a 6-article dev corpus (`text-embedding-3-small`). Real on-topic query-to-chunk scores are 0.55–0.75, not ≥0.82, and the soft anomaly band (0.40) rejected most on-topic questions at an effective 0.82 floor. New defaults: `similarity-threshold` 0.75→0.50, `anomaly-hard` 0.20→0.15, `anomaly-soft` 0.40→0.25, `anomaly-soft-similarity` 0.82→0.60, `evidence-min-chunks` 2→1, `evidence-mean` 0.82→0.55, `conversation-topic-shift` 0.35→0.25, `indexing-coherence` 0.35→0.10. Answer-drift thresholds unchanged (no negative examples to tune against). Dev-corpus values; re-tune from the DEBUG score logs on the real corpus.
+
+- **`ai-service` `ScoringStage` now logs every candidate chunk's raw similarity score (DEBUG) before the threshold is applied** — `Candidate scores (threshold=…): [contentItemId=…:0.7599, …]`. First live RAG run showed the default thresholds (similarity floor 0.75, evidence mean 0.82, anomaly soft-band 0.82) sit above what `text-embedding-3-small` produces for good matches (observed 0.72–0.76), so nearly every question aborted — and nothing logged the scores when all chunks were rejected. Behaviour is unchanged; this is the data needed to calibrate the defaults. Defaults themselves are not yet changed.
+
 - **Shared Template Method base classes for scheduled batch jobs, in `infra.scheduling`.** New
   `BatchJob` (marker), `AbstractBatchJob<ID>` (final `runBatch()`: poll a bounded batch, call
   `processOne(id)` per id, count processed/skipped/failed into a new `BatchRunSummary` record —
@@ -728,6 +734,8 @@ section again. Full unabridged entry-by-entry history for all four lives in
   pins the harness resources and golden files to `eol=lf`.
 
 ### Fixed
+
+- **`common`: a downstream outage now returns `503`, not a generic `500`.** `GlobalExceptionHandler` gains a `ResourceAccessException` handler (connection refused / DNS / timeout on a `RestClient` call) mapping to `503` with `SERVER_003`. Found when `content-service` was down and `ai-service`'s admin indexing/embedding calls returned `500 SERVER_001`. Applies to every service importing the handler; the downstream host is logged, not exposed in the body.
 
 - **`ai-service` pipeline-metrics summary always returned zeros.** `PipelineMetricsRepository.fetchSummary`'s native query used snake_case aliases, but Spring Data matches native-query aliases to interface-projection getters by exact name, so every getter returned `null` and `PipelineMetricsSummaryServiceImpl` turned that into 0. Aliases are now quoted camelCase. (Rows were being written correctly all along.) Not yet re-run against a live service.
 - **`ai-service` OpenAI chat calls failed with `Unsupported parameter: 'max_tokens'`** (default model `gpt-5.4-mini` only accepts `max_completion_tokens`). Every request burned ~5 s in retries during contextualization, and answer generation would have failed the same way. `langchain4j.version` bumped `0.33.0` → `0.36.2` (the last 0.x release; keeps the existing `ChatLanguageModel`/`StreamingResponseHandler` API, so no code migration), and `AiServiceConfig` now sets `maxCompletionTokens` on both OpenAI builders. Compiles; not yet verified against the live API. The 1.x line renames the core chat types and is deliberately left as a separate migration.
