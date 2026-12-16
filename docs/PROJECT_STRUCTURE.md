@@ -986,6 +986,7 @@ ai-service/src/main/java/com/ttg/devknowledgeplatform/ai/
 │   ├── ScoringStage.java             — AND-compose filter predicates from RagFilter + dot-product + threshold (effectiveSimilarityThreshold takes precedence); aborts if empty
 │   ├── RetrievalAnomalyStage.java    — largest-gap pruning of scored chunks; removes relative outliers before MMR
 │   ├── MmrStage.java                 — greedy MMR selection of topK from scored chunks; handles diversity
+│   ├── InjectionPatternMatcher.java  — shared case-insensitive injection-phrase matcher (patterns lowercased once at startup); used by PromptGuardStage and RetrievedContentGuardStage
 │   ├── RetrievedContentGuardStage.java — pre-MMR corpus data-channel guard: lexical scan of scoredChunks; removes infected chunks so MMR fills every topK slot from safe candidates
 │   ├── EvidenceQualityStage.java     — post-MMR hallucination guard: mean score + min chunk count; aborts if either fails
 │   └── MessageBuildingStage.java     — assembles List<ChatMessage> + List<RagSource>

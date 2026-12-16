@@ -33,4 +33,12 @@ public interface SysParamService {
      * @param value the raw value to persist
      */
     void upsert(ParamKey key, String value);
+
+    /**
+     * Removes a stored value, so a later {@link #getValue} returns empty. A no-op when the key has no
+     * row. Used to drop a cached value whose source data no longer exists.
+     *
+     * @param key the parameter to remove
+     */
+    void delete(ParamKey key);
 }

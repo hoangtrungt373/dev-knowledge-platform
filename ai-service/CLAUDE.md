@@ -387,7 +387,7 @@ does too; no behavioral change, injected by type/qualifier the same way it alway
   `Candidate scores` log lines once the real corpus exists. Don't raise the soft-band floor above what
   good matches actually score, or the soft band becomes a second hard abort.
 - **Tests** live in `src/test` (plain JUnit 5 + Mockito, no Spring context): the threshold stages, the
-  pipeline runner and `ChatModelResolverImpl`. `ChatRateLimiter` is untested (needs a real Redis).
+  pipeline runner, `RagPipelineContext`, `InjectionPatternMatcher`, `ChatHistoryMapper` and `ChatModelResolverImpl`. `ChatRateLimiter` is untested (needs a real Redis).
 - **`RagQueryServiceImpl` must stay free of `@Transactional`.** The class Javadoc has always said so
   — the pipeline's repository calls each run in their own short transaction, so the DB connection is
   released before the LLM calls (contextualization ~2 s, generation several seconds). A blanket
@@ -396,6 +396,10 @@ does too; no behavioral change, injected by type/qualifier the same way it alway
 - **"Which stage aborted" has one source: `RagPipelineContext#getAbortedStage()`** — the runner's
   trace log, the `rag.pipeline.requests` Micrometer tag and `PipelineMetrics.abortedAt` all read it.
   Don't re-derive it from `getSpans()` in a fourth place.
+- **Injection-phrase matching goes through `pipeline/InjectionPatternMatcher`** (one pre-lowercased
+  list, shared by `PromptGuardStage` and `RetrievedContentGuardStage`) — don't re-implement the
+  `contains` loop inside a stage. `RagQueryServiceImpl`'s blocking and streaming paths share one
+  private `runPipeline(...)`; put anything that must happen on both before generation there.
 - **Entity → DTO conversion for chat history goes through MapStruct (`mapper/ChatHistoryMapper`),**
   not inline in the controller; this module declares the `mapstruct` dependency for it.
 - **A downstream outage returns `503`** via `common`'s `GlobalExceptionHandler`

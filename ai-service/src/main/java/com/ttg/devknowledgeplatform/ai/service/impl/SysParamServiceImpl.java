@@ -39,4 +39,9 @@ public class SysParamServiceImpl implements SysParamService {
         param.setComputedAt(DateUtils.getCurrentDateTime());
         sysParamRepository.save(param);
     }
+
+    @Override
+    public void delete(ParamKey key) {
+        sysParamRepository.findByName(key).ifPresent(sysParamRepository::delete);
+    }
 }

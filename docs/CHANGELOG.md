@@ -22,6 +22,8 @@ section again. Full unabridged entry-by-entry history for all four lives in
 
 ### Added
 
+- **`ai-service` test: `InjectionPatternMatcherTest` (3)** — 26 unit tests in total now.
+
 - **`ai-service` tests: `RagPipelineContextTest` (3) and `ChatHistoryMapperTest` (1)** — 23 unit tests in total now.
 
 - **`ai-service`: first unit tests (19)** — `ScoringStageTest`, `EvidenceQualityStageTest`, `QueryAnomalyStageTest` (pin the calibrated thresholds and band behaviour), `RagPipelineRunnerTest` (stage order, stop-on-first-abort) and `ChatModelResolverImplTest` (default fallback, `AI_MODEL_UNSUPPORTED`). Plain JUnit 5/Mockito, no Spring context, DB, Redis or LLM. `ChatRateLimiter` is not covered: it needs a real Redis (Testcontainers) and was left for a later pass.
@@ -620,6 +622,9 @@ section again. Full unabridged entry-by-entry history for all four lives in
 
 ### Changed
 
+- **`ai-service`: `RagQueryServiceImpl.query()`/`queryStream()` share one private `runPipeline(...)`** (topic guard, context setup, stage run, Micrometer metrics, abort-event publish) instead of ~10 duplicated lines each. Behaviour unchanged; the abort log line now also names the aborting stage.
+- **`ai-service`: new `pipeline/InjectionPatternMatcher`** shared by `PromptGuardStage` and `RetrievedContentGuardStage`. Patterns are lowercased once at startup; both stages previously re-lowercased the whole list on every call (once per retrieved chunk in the second).
+
 - **`ai-service`: "which stage aborted" now lives in one place, `RagPipelineContext#getAbortedStage()`** (returns `Optional<String>`). The same span-scan had been copy-pasted into `RagPipelineRunner`, `RagQueryServiceImpl.recordPipelineMetrics` and `PipelineCompletedEventListener`; all three now call it.
 - **`ai-service`: chat-history entity→DTO mapping moved from `ChatController` into a MapStruct `mapper/ChatHistoryMapper`** (project rule: never map manually). Added the `org.mapstruct:mapstruct` dependency to `ai-service/pom.xml`; the annotation processor was already configured reactor-wide. Wire format unchanged.
 - **Docs:** `ai-service/CLAUDE.md` no longer claims a `DeduplicationStage` exists, points "add a stage" at `RagPipelineRunner` (not `RagQueryServiceImpl`), shows the calibrated `similarity-threshold: 0.50`, and records the no-`@Transactional` and single-abort-source rules. `RagQueryServiceImpl`'s Javadoc no longer lists a "dedup" step.
@@ -740,6 +745,8 @@ section again. Full unabridged entry-by-entry history for all four lives in
   pins the harness resources and golden files to `eol=lf`.
 
 ### Fixed
+
+- **`ai-service`: corpus centroids are now cleared when their content type has no embeddings left.** `CorpusStatisticsServiceImpl.refresh()` used to skip a centroid whose recomputation returned nothing, so after the last article was deleted `CENTROID_ALL`/`CENTROID_ARTICLE` kept the average of the deleted content (in `SYS_PARAM` and in memory), and `QueryAnomalyStage` kept comparing queries against it. It now deletes the stored row (new `SysParamService#delete`) and reloads the cache as empty. Covered by `CorpusStatisticsServiceImplTest` (2); 28 unit tests in total.
 
 - **`ai-service`: `RagQueryServiceImpl` no longer runs inside a transaction.** A blanket `@Transactional(rollbackFor = Throwable.class)` sweep had put it on the class, contradicting the class Javadoc ("no `@Transactional`… the DB connection is released before the LLM HTTP call"). A pooled DB connection was held for the whole request, including the contextualization and generation LLM calls. Repositories keep their own short transactions.
 

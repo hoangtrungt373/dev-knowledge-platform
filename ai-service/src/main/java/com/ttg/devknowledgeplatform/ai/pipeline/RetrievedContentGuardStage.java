@@ -59,7 +59,7 @@ import java.util.List;
  * malicious document without manual corpus scanning.
  *
  * <h3>Configuration</h3>
- * <p>Reuses {@link GuardConfig.InjectionDetectionProperties#getPatterns()} — the same
+ * <p>Reuses {@link GuardConfig.InjectionDetectionProperties#getPatterns()} (via {@link InjectionPatternMatcher}) — the same
  * lexical pattern list used by {@code PromptGuardStage} for user-input scanning. No additional
  * configuration is needed; a pattern added to protect user input automatically also protects
  * the retrieved content channel.
@@ -69,7 +69,7 @@ import java.util.List;
 @Slf4j
 public class RetrievedContentGuardStage implements RagPipelineStage {
 
-    private final GuardConfig guards;
+    private final InjectionPatternMatcher patternMatcher;
 
     /**
      * Scans each candidate chunk's text for known injection patterns and removes infected chunks
@@ -89,8 +89,7 @@ public class RetrievedContentGuardStage implements RagPipelineStage {
             return;
         }
 
-        List<String> patterns = guards.getInjectionDetection().getPatterns();
-        if (patterns.isEmpty()) {
+        if (!patternMatcher.hasPatterns()) {
             return;
         }
 
@@ -98,8 +97,7 @@ public class RetrievedContentGuardStage implements RagPipelineStage {
         int infectedCount = 0;
 
         for (ScoredChunk sc : candidates) {
-            String matchedPattern = findPattern(sc.chunk().getChunkText(), patterns);
-            if (matchedPattern != null) {
+            if (patternMatcher.findMatch(sc.chunk().getChunkText()).isPresent()) {
                 infectedCount++;
                 log.warn("RetrievedContentGuardStage: injection pattern found in retrieved chunk — "
                                 + "contentItemId={} chunkIndex={} embeddingId={} — chunk excluded from MMR pool",
@@ -116,26 +114,5 @@ public class RetrievedContentGuardStage implements RagPipelineStage {
                     infectedCount, clean.size());
             ctx.setScoredChunks(clean);
         }
-    }
-
-    /**
-     * Case-insensitive substring scan of {@code text} against all configured patterns.
-     * Returns the first matching pattern (for logging), or {@code null} if none match.
-     *
-     * <p>The lower-casing is done once per chunk rather than once per pattern-per-chunk
-     * to minimise repeated string allocations on longer chunk texts.
-     *
-     * @param text     the chunk text to scan
-     * @param patterns the configured injection phrase list
-     * @return the first matching pattern string, or {@code null} if no match
-     */
-    private String findPattern(String text, List<String> patterns) {
-        String lower = text.toLowerCase();
-        for (String pattern : patterns) {
-            if (lower.contains(pattern.toLowerCase())) {
-                return pattern;
-            }
-        }
-        return null;
     }
 }

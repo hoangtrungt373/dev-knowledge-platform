@@ -83,6 +83,7 @@ public class PromptGuardStage implements RagPipelineStage {
     private final EmbeddingService embeddingService;
     private final SysParamService sysParamService;
     private final ModelConfig modelConfig;
+    private final InjectionPatternMatcher patternMatcher;
 
     /** L2-normalised prototype embeddings; empty list when startup embedding failed or no prototypes configured. */
     private List<float[]> prototypeEmbeddings = Collections.emptyList();
@@ -214,13 +215,10 @@ public class PromptGuardStage implements RagPipelineStage {
         }
 
         // Layer 2: lexical pattern matching (Option A)
-        String lower = query.toLowerCase();
-        for (String pattern : config.getPatterns()) {
-            if (lower.contains(pattern.toLowerCase())) {
-                log.warn("PromptGuardStage: query rejected — matched lexical injection pattern");
-                ctx.abort(config.getRejectionMessage());
-                return;
-            }
+        if (patternMatcher.findMatch(query).isPresent()) {
+            log.warn("PromptGuardStage: query rejected — matched lexical injection pattern");
+            ctx.abort(config.getRejectionMessage());
+            return;
         }
 
         // Layer 3: semantic similarity to injection prototypes (Option B)

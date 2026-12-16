@@ -127,11 +127,15 @@ public class CorpusStatisticsServiceImpl implements CorpusStatisticsService {
 
     /**
      * Persists a newly computed centroid vector to {@code SYS_PARAM}.
-     * Silently skips if {@code vectorText} is null (no embeddings for that content type).
+     *
+     * <p>A null {@code vectorText} means no embeddings exist for that content type (anymore), so any
+     * stored centroid is removed — leaving it would make the anomaly detector keep comparing queries
+     * against the average of content that has since been deleted.
      */
     private void computeAndPersist(ParamKey key, String vectorText) {
         if (vectorText == null) {
-            log.debug("Skipping {} — no embeddings found for this content type", key);
+            sysParamService.delete(key);
+            log.debug("Cleared {} — no embeddings found for this content type", key);
             return;
         }
         sysParamService.upsert(key, vectorText);

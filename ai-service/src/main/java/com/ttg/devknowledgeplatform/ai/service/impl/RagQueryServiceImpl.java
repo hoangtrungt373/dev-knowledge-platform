@@ -72,16 +72,8 @@ public class RagQueryServiceImpl implements RagQueryService {
         // request outright (400), not after retrieval has already spent embedding calls.
         ChatLanguageModel model = chatModelResolver.resolveBlocking(chatModel);
         try {
-            ConversationContext effectiveContext = conversationTopicGuardService.guard(question, context);
-            RagPipelineContext pipelineCtx = new RagPipelineContext(question, effectiveContext, filter);
-            pipelineCtx.setUserUuid(userUuid);
-            pipelineCtx.setResolvedChatModel(chatModelResolver.resolveModelId(chatModel));
-            pipelineRunner.run(pipelineCtx);
-            recordPipelineMetrics(pipelineCtx);
-
+            RagPipelineContext pipelineCtx = runPipeline(question, context, filter, userUuid, chatModel);
             if (pipelineCtx.isAborted()) {
-                log.info("RAG query [traceId={}] pipeline aborted — returning soft answer", pipelineCtx.getTraceId());
-                eventPublisher.publishEvent(new PipelineCompletedEvent(pipelineCtx, null));
                 return new RagAnswer(pipelineCtx.getAbortReason(), List.of());
             }
 
@@ -115,16 +107,8 @@ public class RagQueryServiceImpl implements RagQueryService {
         // request outright (400), not after retrieval has already spent embedding calls.
         StreamingChatLanguageModel model = chatModelResolver.resolveStreaming(chatModel);
         try {
-            ConversationContext effectiveContext = conversationTopicGuardService.guard(question, context);
-            RagPipelineContext pipelineCtx = new RagPipelineContext(question, effectiveContext, filter);
-            pipelineCtx.setUserUuid(userUuid);
-            pipelineCtx.setResolvedChatModel(chatModelResolver.resolveModelId(chatModel));
-            pipelineRunner.run(pipelineCtx);
-            recordPipelineMetrics(pipelineCtx);
-
+            RagPipelineContext pipelineCtx = runPipeline(question, context, filter, userUuid, chatModel);
             if (pipelineCtx.isAborted()) {
-                log.info("RAG stream [traceId={}] pipeline aborted — returning soft answer", pipelineCtx.getTraceId());
-                eventPublisher.publishEvent(new PipelineCompletedEvent(pipelineCtx, null));
                 handler.onToken(pipelineCtx.getAbortReason());
                 handler.onComplete();
                 return;
@@ -174,6 +158,32 @@ public class RagQueryServiceImpl implements RagQueryService {
      * LLM generation call onto the pipeline context. All counts are nullable — defensive null
      * checks prevent any monitoring failure from propagating into the main response path.
      */
+    /**
+     * The retrieval half shared by {@link #query} and {@link #queryStream}: topic-shift guard, build
+     * the context, run every pipeline stage, record Micrometer metrics, and — when a stage aborted —
+     * publish the completion event (with no quality verdict, since there is no answer to assess).
+     * The callers differ only in what they do next: generate blocking, generate streaming, or return
+     * the abort message.
+     *
+     * @return the finished context; check {@link RagPipelineContext#isAborted()} before generating
+     */
+    private RagPipelineContext runPipeline(String question, ConversationContext context, RagFilter filter,
+                                           String userUuid, String chatModel) {
+        ConversationContext effectiveContext = conversationTopicGuardService.guard(question, context);
+        RagPipelineContext pipelineCtx = new RagPipelineContext(question, effectiveContext, filter);
+        pipelineCtx.setUserUuid(userUuid);
+        pipelineCtx.setResolvedChatModel(chatModelResolver.resolveModelId(chatModel));
+        pipelineRunner.run(pipelineCtx);
+        recordPipelineMetrics(pipelineCtx);
+
+        if (pipelineCtx.isAborted()) {
+            log.info("RAG [traceId={}] pipeline aborted at {} — returning soft answer",
+                    pipelineCtx.getTraceId(), pipelineCtx.getAbortedStage().orElse("unknown"));
+            eventPublisher.publishEvent(new PipelineCompletedEvent(pipelineCtx, null));
+        }
+        return pipelineCtx;
+    }
+
     private void captureGenerationTokens(RagPipelineContext ctx, TokenUsage usage) {
         if (usage == null) return;
         if (usage.inputTokenCount() != null)  ctx.setGenerationInputTokens(usage.inputTokenCount());
