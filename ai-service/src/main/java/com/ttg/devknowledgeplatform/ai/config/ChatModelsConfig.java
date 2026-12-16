@@ -59,9 +59,22 @@ public class ChatModelsConfig {
         @NotNull
         private ChatProvider provider;
 
-        /** API key for this profile's provider. */
-        @NotBlank
+        /**
+         * API key for this profile's provider. Deliberately <b>not</b> {@code @NotBlank}: a
+         * deployment that only has an OpenAI key must still boot, so a profile with a blank key is
+         * skipped when the model beans are built (see {@code AiServiceConfig}) rather than
+         * failing property binding for the whole application.
+         */
         private String apiKey;
+
+        /**
+         * Whether this profile can actually be called.
+         *
+         * @return {@code true} if an API key is configured; profiles without one are not registered
+         */
+        public boolean hasApiKey() {
+            return apiKey != null && !apiKey.isBlank();
+        }
 
         @Positive
         private int maxTokens = 1024;

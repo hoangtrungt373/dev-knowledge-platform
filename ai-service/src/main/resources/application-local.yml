@@ -18,8 +18,13 @@ spring:
         format_sql: false
         highlight_sql: true
 
-  # Redis — base application.yml's spring.data.redis.host/password already default to
-  # localhost/empty, so no override is needed here just to reach a local Redis container.
+  # Redis — host/port default to localhost:6379 in the base application.yml, but the base
+  # password default is empty while docker-compose.infra.yml starts Redis with
+  # `--requirepass password`, so a local run would fail with NOAUTH (bucket4jRedisConnection).
+  # Same dev password the compose file's own ${REDIS_PASSWORD:-password} default uses.
+  data:
+    redis:
+      password: ${REDIS_PASSWORD:password}
 
 # Logging
 logging:

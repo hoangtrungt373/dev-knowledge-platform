@@ -729,6 +729,29 @@ section again. Full unabridged entry-by-entry history for all four lives in
 
 ### Fixed
 
+- **`ai-service` pipeline-metrics summary always returned zeros.** `PipelineMetricsRepository.fetchSummary`'s native query used snake_case aliases, but Spring Data matches native-query aliases to interface-projection getters by exact name, so every getter returned `null` and `PipelineMetricsSummaryServiceImpl` turned that into 0. Aliases are now quoted camelCase. (Rows were being written correctly all along.) Not yet re-run against a live service.
+- **`ai-service` OpenAI chat calls failed with `Unsupported parameter: 'max_tokens'`** (default model `gpt-5.4-mini` only accepts `max_completion_tokens`). Every request burned ~5 s in retries during contextualization, and answer generation would have failed the same way. `langchain4j.version` bumped `0.33.0` → `0.36.2` (the last 0.x release; keeps the existing `ChatLanguageModel`/`StreamingResponseHandler` API, so no code migration), and `AiServiceConfig` now sets `maxCompletionTokens` on both OpenAI builders. Compiles; not yet verified against the live API. The 1.x line renames the core chat types and is deliberately left as a separate migration.
+- **Unknown URLs returned 500 instead of 404** (`common`'s `GlobalExceptionHandler`, so every service). Spring 6.1 throws `NoResourceFoundException`, not `NoHandlerFoundException`, for an unmatched path; it fell through to the generic handler. Added a 404 handler.
+
+- **`ai-service` no longer fails to start without an Anthropic API key** — first-ever boot of the
+  extracted service failed binding `app.ai.chat-models.profiles[1].apiKey` ("must not be blank"),
+  because `ChatModelProfile.apiKey` was `@NotBlank` for every profile while `.env.example` documents
+  `ANTHROPIC_API_KEY` as optional. `apiKey` is no longer `@NotBlank`;
+  `AiServiceConfig#usableProfiles` skips (with a warning) any profile without a key, so the model is
+  simply not selectable (`AI_MODEL_UNSUPPORTED`), and fails fast with a clear message if the
+  *default* model's profile has no key.
+- **`ai-service` local profile now sends the Redis password** — first boot after the model-profile fix
+  failed in `RedisConfig#bucket4jRedisConnection` with `NOAUTH`, because `docker-compose.infra.yml`
+  runs Redis with `--requirepass password` while the base `application.yml` defaults
+  `spring.data.redis.password` to empty and `application-local.yml` claimed no override was needed.
+  `application-local.yml` now sets `${REDIS_PASSWORD:password}` (the base default stays empty so a
+  real deployment must supply its own).
+- **`docker-compose.infra.yml`: the `minio` service now runs `rustfs/rustfs:latest`** — `minio/minio`
+  was removed from Docker Hub and `quay.io/minio/minio` (any tag) returns 401 anonymously, so
+  `docker-compose up` failed on the pull. Service/container name, ports (9000 S3, 9001 console), and
+  `minioadmin` credentials are unchanged, so no app config or `io.minio` client code changed; volume
+  renamed `minio_data` → `rustfs_data` (old MinIO-format data is not reused — re-upload any local
+  avatars/product images). Healthcheck is now `curl /health` (no `mc` in the image).
 - **`dev-practice-service`: every judging run failed on a real database** with `JpaSystemException: A
   collection with cascade="all-delete-orphan" was no longer referenced by the owning entity instance:
   Problem.parameters`. `SubmissionJudgeEventListener#loadAndMarkRunning` replaced the managed

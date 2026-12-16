@@ -43,19 +43,26 @@ services:
       MP_MAX_MESSAGES: 100
 
   minio:
-    image: minio/minio:latest
+    # S3-compatible object store. Service/container name stays "minio" (apps reference it by DNS name
+    # and the app uses the io.minio client), but the image is RustFS: MinIO stopped publishing
+    # public images (Docker Hub and quay.io both removed/private).
+    image: rustfs/rustfs:latest
     container_name: dev-premier-minio
-    command: server /data --console-address ":9001"
+    user: "0:0"   # dev only — avoids named-volume permission issues (image defaults to a non-root uid)
     ports:
       - "9000:9000"   # S3 API
       - "9001:9001"   # Web Console — open in browser to manage buckets
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+      RUSTFS_ACCESS_KEY: minioadmin
+      RUSTFS_SECRET_KEY: minioadmin
     volumes:
-      - minio_data:/data
+      - rustfs_data:/data
     healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/health || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -88,4 +95,4 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  rustfs_data:

@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import com.ttg.devknowledgeplatform.common.dto.ErrorResponse;
 
@@ -100,6 +101,17 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleNoHandler(NoHandlerFoundException ex, HttpServletRequest request) {
         log.warn("No handler found: {}", ex.getRequestURL());
         return buildResponse(CommonErrorCode.RESOURCE_NOT_FOUND.getCode(), HttpStatus.NOT_FOUND, "Endpoint not found: " + ex.getRequestURL(), request, null);
+    }
+
+    /**
+     * Spring 6.1+/Boot 3.2+ raises {@link NoResourceFoundException} (not {@link NoHandlerFoundException})
+     * for an unmatched path, because the static-resource handler is the catch-all mapping. Without this
+     * handler the generic fallback below turned every unknown URL into a 500.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex, HttpServletRequest request) {
+        log.warn("No resource found: {}", request.getRequestURI());
+        return buildResponse(CommonErrorCode.RESOURCE_NOT_FOUND.getCode(), HttpStatus.NOT_FOUND, "Endpoint not found: " + request.getRequestURI(), request, null);
     }
 
     // --- Security exceptions ---

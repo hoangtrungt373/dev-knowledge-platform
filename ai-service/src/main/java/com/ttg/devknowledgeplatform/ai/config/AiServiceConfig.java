@@ -7,11 +7,14 @@ import dev.langchain4j.model.chat.ChatLanguageModel;
 import dev.langchain4j.model.chat.StreamingChatLanguageModel;
 import dev.langchain4j.model.openai.OpenAiChatModel;
 import dev.langchain4j.model.openai.OpenAiStreamingChatModel;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -30,6 +33,7 @@ import java.util.Map;
  */
 @Configuration
 @EnableScheduling
+@Slf4j
 public class AiServiceConfig {
 
     /**
@@ -42,10 +46,39 @@ public class AiServiceConfig {
     @Bean
     public Map<String, ChatLanguageModel> chatLanguageModels(ChatModelsConfig chatModels, OkHttpProperties okHttp) {
         Map<String, ChatLanguageModel> models = new LinkedHashMap<>();
-        for (ChatModelsConfig.ChatModelProfile profile : chatModels.getProfiles()) {
+        for (ChatModelsConfig.ChatModelProfile profile : usableProfiles(chatModels)) {
             models.put(profile.getId(), buildBlocking(profile, okHttp));
         }
         return models;
+    }
+
+    /**
+     * The profiles that have an API key configured. A profile without one is skipped with a
+     * warning, so e.g. an OpenAI-only deployment boots without an Anthropic key; asking for the
+     * skipped model later yields {@code AI_MODEL_UNSUPPORTED}. Fails fast if the default model is
+     * among the skipped ones, since every request without an explicit {@code chatModel} would
+     * otherwise fail at runtime with a much less obvious error.
+     *
+     * @param chatModels the bound chat model profiles
+     * @return the profiles to build models for, in configured order
+     * @throws IllegalStateException if the configured default model has no usable profile
+     */
+    private List<ChatModelsConfig.ChatModelProfile> usableProfiles(ChatModelsConfig chatModels) {
+        List<ChatModelsConfig.ChatModelProfile> usable = new ArrayList<>();
+        for (ChatModelsConfig.ChatModelProfile profile : chatModels.getProfiles()) {
+            if (profile.hasApiKey()) {
+                usable.add(profile);
+            } else {
+                log.warn("Chat model '{}' ({}) has no API key configured — it will not be selectable",
+                        profile.getId(), profile.getProvider());
+            }
+        }
+        boolean defaultUsable = usable.stream().anyMatch(p -> p.getId().equals(chatModels.getDefaultModel()));
+        if (!defaultUsable) {
+            throw new IllegalStateException("Default chat model '" + chatModels.getDefaultModel()
+                    + "' has no usable profile — set its API key (e.g. OPENAI_API_KEY) or change app.ai.chat-models.default-model");
+        }
+        return usable;
     }
 
     /**
@@ -62,7 +95,7 @@ public class AiServiceConfig {
     @Bean
     public Map<String, StreamingChatLanguageModel> streamingChatLanguageModels(ChatModelsConfig chatModels, OkHttpProperties okHttp) {
         Map<String, StreamingChatLanguageModel> models = new LinkedHashMap<>();
-        for (ChatModelsConfig.ChatModelProfile profile : chatModels.getProfiles()) {
+        for (ChatModelsConfig.ChatModelProfile profile : usableProfiles(chatModels)) {
             models.put(profile.getId(), buildStreaming(profile, okHttp));
         }
         return models;
@@ -79,10 +112,11 @@ public class AiServiceConfig {
                     .timeout(okHttp.getTimeout())
                     .build();
         }
+        // maxCompletionTokens, not maxTokens: newer OpenAI models reject the legacy max_tokens parameter.
         return OpenAiChatModel.builder()
                 .apiKey(profile.getApiKey())
                 .modelName(profile.getId())
-                .maxTokens(profile.getMaxTokens())
+                .maxCompletionTokens(profile.getMaxTokens())
                 .temperature(profile.getTemperature())
                 .maxRetries(profile.getMaxRetries())
                 .timeout(okHttp.getTimeout())
@@ -102,7 +136,7 @@ public class AiServiceConfig {
         return OpenAiStreamingChatModel.builder()
                 .apiKey(profile.getApiKey())
                 .modelName(profile.getId())
-                .maxTokens(profile.getMaxTokens())
+                .maxCompletionTokens(profile.getMaxTokens())
                 .temperature(profile.getTemperature())
                 .timeout(okHttp.getTimeout())
                 .build();

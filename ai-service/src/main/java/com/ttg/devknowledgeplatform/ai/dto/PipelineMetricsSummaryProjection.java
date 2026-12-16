@@ -5,8 +5,10 @@ import java.math.BigDecimal;
 /**
  * Spring Data JPA interface projection for the pipeline metrics aggregate query.
  *
- * <p>Column aliases in the native SQL are mapped to these getters by Spring Data using
- * underscore-to-camelCase conversion (e.g. {@code total_requests} → {@code getTotalRequests()}).
+ * <p>Column aliases in the native SQL are matched to these getters by name, <b>exactly</b>: Spring
+ * Data does no underscore-to-camelCase conversion for native queries. The query therefore uses
+ * quoted camelCase aliases ({@code AS "totalRequests"}), because PostgreSQL would lowercase an
+ * unquoted one and the getter would silently return {@code null}.
  * All values are nullable: {@code getLatencyP50Ms()} and {@code getLatencyP95Ms()} return
  * {@code null} when no rows exist in the reporting window (PostgreSQL {@code percentile_cont}
  * returns NULL over an empty set).

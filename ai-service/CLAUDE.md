@@ -364,6 +364,11 @@ does too; no behavioral change, injected by type/qualifier the same way it alway
   `gateway` concern reborn. A genuinely new orchestration need spanning two *standalone* services with
   no dependency relationship between them would be the one case worth revisiting this for, and would
   need a real HTTP call either way, not a resurrected Maven dependency.
+- **A chat-model profile with a blank `apiKey` is skipped, not a startup error.**
+  `AiServiceConfig#usableProfiles` registers only profiles with a key (warning logged for the
+  rest), so an OpenAI-only deployment boots without `ANTHROPIC_API_KEY`; the one hard requirement is
+  that `default-model`'s profile has a key (startup fails with a clear message otherwise). Don't
+  put `@NotBlank` back on `ChatModelProfile.apiKey`.
 - Every RAG-affecting threshold (similarity, top-k, guard thresholds) should be a
   `@ConfigurationProperties` field with a sensible default, not a hardcoded constant — that's the
   established pattern for every existing stage.

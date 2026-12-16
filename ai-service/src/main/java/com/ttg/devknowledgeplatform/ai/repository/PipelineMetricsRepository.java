@@ -28,6 +28,11 @@ public interface PipelineMetricsRepository extends JpaRepository<PipelineMetrics
      *       existing {@code IDX_PIPELINE_METRICS_CREATED_AT} index prunes the window, then
      *       the aggregate sorts the result set in memory — acceptable for the row counts expected
      *       in typical reporting windows.</li>
+     *   <li>Every output alias is a <b>quoted camelCase</b> identifier matching the projection's
+     *       getter name exactly. Spring Data does not convert {@code snake_case} aliases for native
+     *       queries, and PostgreSQL lowercases unquoted aliases, so an unquoted alias leaves the
+     *       getter {@code null} — which {@code PipelineMetricsSummaryServiceImpl} silently turned into
+     *       zeros.</li>
      *   <li>{@code COALESCE(SUM(col), 0)} handles the empty-window case where {@code SUM}
      *       returns NULL. {@code percentile_cont} over an empty set returns NULL directly —
      *       callers must handle null latency values.</li>
@@ -40,17 +45,17 @@ public interface PipelineMetricsRepository extends JpaRepository<PipelineMetrics
      */
     @Query(value = """
             SELECT
-                COUNT(*)                                                                            AS total_requests,
-                COUNT(CASE WHEN aborted_at IS NOT NULL THEN 1 END)                                 AS aborted_requests,
-                COALESCE(SUM(estimated_cost_usd), 0)                                               AS total_cost_usd,
-                percentile_cont(0.50) WITHIN GROUP (ORDER BY total_pipeline_ms)                    AS latency_p50_ms,
-                percentile_cont(0.95) WITHIN GROUP (ORDER BY total_pipeline_ms)                    AS latency_p95_ms,
+                COUNT(*)                                                                            AS "totalRequests",
+                COUNT(CASE WHEN aborted_at IS NOT NULL THEN 1 END)                                 AS "abortedRequests",
+                COALESCE(SUM(estimated_cost_usd), 0)                                               AS "totalCostUsd",
+                percentile_cont(0.50) WITHIN GROUP (ORDER BY total_pipeline_ms)                    AS "latencyP50Ms",
+                percentile_cont(0.95) WITHIN GROUP (ORDER BY total_pipeline_ms)                    AS "latencyP95Ms",
                 COALESCE(SUM(COALESCE(contextualization_input_tokens, 0)
-                           + COALESCE(generation_input_tokens, 0)), 0)                             AS total_prompt_tokens,
+                           + COALESCE(generation_input_tokens, 0)), 0)                             AS "totalPromptTokens",
                 COALESCE(SUM(COALESCE(contextualization_output_tokens, 0)
-                           + COALESCE(generation_output_tokens, 0)), 0)                            AS total_completion_tokens,
+                           + COALESCE(generation_output_tokens, 0)), 0)                            AS "totalCompletionTokens",
                 COALESCE(SUM(COALESCE(embedding_tokens, 0)
-                           + COALESCE(quality_embedding_tokens, 0)), 0)                            AS total_embedding_tokens
+                           + COALESCE(quality_embedding_tokens, 0)), 0)                            AS "totalEmbeddingTokens"
             FROM ai.PIPELINE_METRICS
             WHERE created_at >= :since
             """, nativeQuery = true)
